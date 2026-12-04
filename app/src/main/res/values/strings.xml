@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">OffChat</string>
+    <string name="play_store_title">OffChat – Offline Messaging</string>
+    <string name="tagline">No Internet. Just Connect.</string>
+</resources>

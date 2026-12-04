@@ -1,0 +1,6 @@
+{
+  "name": "OffChat",
+  "description": "Offline-first encrypted peer-to-peer messaging and voice app using Bluetooth, Wi-Fi Direct, and store-and-forward relay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
