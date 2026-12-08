@@ -57,7 +57,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.domain.model.LegalConfig
 import com.example.domain.model.LegalDocumentType
 import com.example.ui.components.OffChatLogoMark
 import com.example.ui.components.UserAvatar
@@ -309,20 +308,20 @@ fun OnboardingScreen(
                             onClick = { onOpenLegalDoc(LegalDocumentType.DELETE_DATA) },
                             modifier = Modifier.testTag("onboarding_delete_data_link")
                         ) {
-                            Text("Delete Data URL", style = MaterialTheme.typography.labelSmall)
+                            Text("Delete Data", style = MaterialTheme.typography.labelSmall)
                         }
                         TextButton(
                             onClick = { onOpenLegalDoc(LegalDocumentType.DELETE_ACCOUNT) },
                             modifier = Modifier.testTag("onboarding_delete_account_link")
                         ) {
-                            Text("Delete Account URL", style = MaterialTheme.typography.labelSmall)
+                            Text("Delete Account", style = MaterialTheme.typography.labelSmall)
                         }
                     }
 
                     Text(
-                        text = "GitHub Policy URL: ${LegalConfig.PRIVACY_POLICY_URL}",
+                        text = "Built-in offline Privacy Policy, Terms & Deletion pages (works with zero internet).",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

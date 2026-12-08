@@ -381,6 +381,15 @@ class OffChatViewModel(application: Application) : AndroidViewModel(application)
     fun setAutoDownloadWifiDirect(enabled: Boolean) = viewModelScope.launch { repo.preferencesRepository.setAutoDownloadWifiDirect(enabled) }
     fun setCompactDensity(enabled: Boolean) = viewModelScope.launch { repo.preferencesRepository.setCompactDensity(enabled) }
     fun setBatterySaverScanning(enabled: Boolean) = viewModelScope.launch { repo.preferencesRepository.setBatterySaverScanning(enabled) }
+    fun setGithubPagesBaseUrl(url: String) = viewModelScope.launch {
+        val trimmed = url.trim().trimEnd('/')
+        if (trimmed.isNotEmpty() && !trimmed.startsWith("https://")) {
+            _snackbarMessage.value = "GitHub Pages URL must start with https://"
+            return@launch
+        }
+        repo.preferencesRepository.setGithubPagesBaseUrl(trimmed)
+        _snackbarMessage.value = if (trimmed.isEmpty()) "GitHub Pages URL cleared" else "GitHub Pages URL saved"
+    }
 
     fun clearTransitRelayCache() = viewModelScope.launch {
         repo.clearTransitRelayCache()

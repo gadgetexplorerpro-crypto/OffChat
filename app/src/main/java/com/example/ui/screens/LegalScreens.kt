@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -37,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,10 +53,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.domain.model.LegalConfig
 import com.example.domain.model.LegalDocumentType
 
@@ -62,6 +68,8 @@ fun LegalDocumentScreen(
     docType: LegalDocumentType,
     myOffChatId: String,
     isAuthenticated: Boolean,
+    githubPagesBaseUrl: String,
+    onSaveGithubPagesBaseUrl: (String) -> Unit,
     onBack: () -> Unit,
     onSwitchDoc: (LegalDocumentType) -> Unit,
     onDeleteAllAppData: () -> Unit,
@@ -71,6 +79,11 @@ fun LegalDocumentScreen(
     val context = LocalContext.current
     var showConfirmDeleteData by remember { mutableStateOf(false) }
     var showConfirmDeleteAccount by remember { mutableStateOf(false) }
+    var showBundledHtmlPreview by remember { mutableStateOf(false) }
+    var baseUrlInput by remember(githubPagesBaseUrl) { mutableStateOf(githubPagesBaseUrl) }
+
+    val hasLiveGithubUrl = LegalConfig.isConfigured(githubPagesBaseUrl)
+    val resolvedUrl = docType.resolveGithubUrl(githubPagesBaseUrl)
 
     Scaffold(
         topBar = {
@@ -91,81 +104,7 @@ fun LegalDocumentScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // GitHub Pages Official URL Banner
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = when (docType) {
-                                    LegalDocumentType.PRIVACY_POLICY -> Icons.Filled.PrivacyTip
-                                    LegalDocumentType.TERMS_OF_SERVICE -> Icons.Filled.Gavel
-                                    LegalDocumentType.DELETE_DATA -> Icons.Filled.DeleteSweep
-                                    LegalDocumentType.DELETE_ACCOUNT -> Icons.Filled.DeleteForever
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Official GitHub Pages URL",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = docType.githubUrl,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    copyToClipboard(context, docType.title, docType.githubUrl)
-                                    onShowMessage("Copied URL: ${docType.githubUrl}")
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("legal_copy_url_button")
-                            ) {
-                                Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(6.dp))
-                                Text("Copy URL")
-                            }
-
-                            Button(
-                                onClick = {
-                                    openExternalUrl(context, docType.githubUrl, onShowMessage)
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("legal_open_url_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(6.dp))
-                                Text("Open GitHub URL")
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Quick switcher chips for all 4 legal/deletion pages
+            // Quick switcher chips for all 4 legal/deletion pages (always rendered locally in-app, zero 404)
             item {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -198,6 +137,129 @@ fun LegalDocumentScreen(
                 }
             }
 
+            // Active page header & in-app system deep-link URI + Bundled HTML toggle
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = when (docType) {
+                                    LegalDocumentType.PRIVACY_POLICY -> Icons.Filled.PrivacyTip
+                                    LegalDocumentType.TERMS_OF_SERVICE -> Icons.Filled.Gavel
+                                    LegalDocumentType.DELETE_DATA -> Icons.Filled.DeleteSweep
+                                    LegalDocumentType.DELETE_ACCOUNT -> Icons.Filled.DeleteForever
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${docType.title} (Bundled Offline & GitHub Ready)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "System Deep Link: ${docType.deepLinkUri}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Bundled HTML Asset: ${docType.bundledAssetUrl}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedButton(
+                                onClick = { showBundledHtmlPreview = !showBundledHtmlPreview },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("legal_toggle_html_button")
+                            ) {
+                                Icon(Icons.Filled.Code, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(6.dp))
+                                Text(if (showBundledHtmlPreview) "Hide HTML Page" else "View Bundled HTML")
+                            }
+
+                            if (hasLiveGithubUrl) {
+                                Button(
+                                    onClick = {
+                                        openExternalUrl(context, resolvedUrl, onShowMessage)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("legal_open_url_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text("Open GitHub URL")
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        copyToClipboard(context, docType.title, docType.deepLinkUri)
+                                        onShowMessage("Copied System URI: ${docType.deepLinkUri}")
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("legal_copy_url_button")
+                                ) {
+                                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text("Copy System URI")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showBundledHtmlPreview) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(380.dp)
+                    ) {
+                        AndroidView(
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    settings.javaScriptEnabled = false
+                                    settings.allowFileAccess = true
+                                    webViewClient = WebViewClient()
+                                    loadUrl(docType.bundledAssetUrl)
+                                }
+                            },
+                            update = { webView ->
+                                if (webView.url != docType.bundledAssetUrl) {
+                                    webView.loadUrl(docType.bundledAssetUrl)
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(18.dp))
+                        )
+                    }
+                }
+            }
+
             when (docType) {
                 LegalDocumentType.PRIVACY_POLICY -> {
                     item {
@@ -226,8 +288,8 @@ fun LegalDocumentScreen(
                     item {
                         LegalSectionCard(
                             title = "4. Data Deletion, Account Deletion & Contact",
-                            body = "• Delete Data URL: ${LegalConfig.DELETE_DATA_URL}\n" +
-                                "• Delete Account URL: ${LegalConfig.DELETE_ACCOUNT_URL}\n" +
+                            body = "• In-App Delete Data System URI: ${LegalConfig.DEEP_LINK_DELETE_DATA}\n" +
+                                "• In-App Delete Account System URI: ${LegalConfig.DEEP_LINK_DELETE_ACCOUNT}\n" +
                                 "• Support Email: ${LegalConfig.SUPPORT_EMAIL}"
                         )
                     }
@@ -237,7 +299,7 @@ fun LegalDocumentScreen(
                     item {
                         LegalSectionCard(
                             title = "1. Acceptance of Terms",
-                            body = "By creating a local identity or using OffChat (com.morphlabsai.offchat), you agree to these Terms of Service and the OffChat Privacy Policy (${LegalConfig.PRIVACY_POLICY_URL})."
+                            body = "By creating a local identity or using OffChat (com.morphlabsai.offchat), you agree to these Terms of Service and the OffChat Privacy Policy."
                         )
                     }
                     item {
@@ -263,9 +325,9 @@ fun LegalDocumentScreen(
                 LegalDocumentType.DELETE_DATA -> {
                     item {
                         LegalSectionCard(
-                            title = "Delete App Data Portal & System URL",
-                            body = "Official Delete Data URL: ${LegalConfig.DELETE_DATA_URL}\n\n" +
-                                "OffChat stores all messages, media files, call logs, and store-and-forward relay cache locally on your device. You can wipe all stored messaging data while keeping your OffChat ID ($myOffChatId) and contacts."
+                            title = "Delete App Data (Zero-Retention Local Wipe)",
+                            body = "In-App System URI: ${LegalConfig.DEEP_LINK_DELETE_DATA}\n\n" +
+                                "OffChat stores all messages, media files, call logs, and store-and-forward relay cache locally on your device. You can wipe all stored messaging data immediately while keeping your OffChat ID ($myOffChatId) and contacts."
                         )
                     }
                     item {
@@ -316,15 +378,15 @@ fun LegalDocumentScreen(
                 LegalDocumentType.DELETE_ACCOUNT -> {
                     item {
                         LegalSectionCard(
-                            title = "Delete Account & Cryptographic Identity Portal",
-                            body = "Official Delete Account URL: ${LegalConfig.DELETE_ACCOUNT_URL}\n\n" +
-                                "OffChat uses an on-device cryptographic identity ($myOffChatId) rather than a cloud account. Deleting your account permanently erases your local profile, rotates and destroys your Android Keystore EC P-256 private key, deletes all contacts, conversations, messages, media files, and relay packets, and resets OffChat back to the initial setup screen."
+                            title = "Delete Account & Cryptographic Identity",
+                            body = "In-App System URI: ${LegalConfig.DEEP_LINK_DELETE_ACCOUNT}\n\n" +
+                                "OffChat uses an on-device cryptographic identity ($myOffChatId) rather than a cloud account. Deleting your account permanently erases your local profile, rotates and destroys your Android Keystore EC P-256 private key, deletes all contacts, conversations, messages, media files, and relay packets, and resets OffChat back to the initial login screen."
                         )
                     }
                     item {
                         LegalSectionCard(
                             title = "Subscription Note",
-                            body = "Deleting your local OffChat identity removes all data on this device with zero retention period. If you have an active Google Play subscription, manage or cancel it via Google Play Store Subscriptions (https://play.google.com/store/account/subscriptions?package=${context.packageName})."
+                            body = "Deleting your local OffChat identity removes all data on this device with zero retention period. If you have an active Google Play subscription, manage or cancel it via Google Play Store Subscriptions."
                         )
                     }
                     item {
@@ -372,7 +434,7 @@ fun LegalDocumentScreen(
                 }
             }
 
-            // Reference table of all 4 Play Console / GitHub URLs
+            // Configure custom live GitHub repo or GitHub Pages URL (eliminates 404 when opening external links)
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -381,13 +443,43 @@ fun LegalDocumentScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("All Official Policy & Deletion URLs", style = MaterialTheme.typography.titleSmall)
-                        UrlReferenceRow("Privacy Policy URL", LegalConfig.PRIVACY_POLICY_URL, context, onShowMessage)
-                        UrlReferenceRow("Terms of Service URL", LegalConfig.TERMS_OF_SERVICE_URL, context, onShowMessage)
-                        UrlReferenceRow("Delete Data URL", LegalConfig.DELETE_DATA_URL, context, onShowMessage)
-                        UrlReferenceRow("Delete Account URL", LegalConfig.DELETE_ACCOUNT_URL, context, onShowMessage)
+                        Text("Optional External GitHub Repo / Pages URL", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Paste either your GitHub repository URL (https://github.com/username/repo) or your GitHub Pages URL (https://username.github.io/repo) after pushing this project to GitHub. GitHub Actions (.github/workflows/pages.yml) is included to deploy Pages automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = baseUrlInput,
+                            onValueChange = { baseUrlInput = it },
+                            label = { Text("GitHub Repo or Pages URL") },
+                            placeholder = { Text("https://github.com/username/offchat") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("legal_github_url_input")
+                        )
+                        Button(
+                            onClick = { onSaveGithubPagesBaseUrl(baseUrlInput) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("legal_save_github_url_button")
+                        ) {
+                            Text("Save GitHub URL")
+                        }
+
+                        LegalDocumentType.entries.forEach { entry ->
+                            val url = entry.resolveGithubUrl(githubPagesBaseUrl)
+                            UrlReferenceRow(
+                                label = entry.title,
+                                url = url,
+                                canOpenExternally = hasLiveGithubUrl,
+                                context = context,
+                                onShowMessage = onShowMessage
+                            )
+                        }
                     }
                 }
             }
@@ -498,6 +590,7 @@ private fun LegalSectionCard(
 private fun UrlReferenceRow(
     label: String,
     url: String,
+    canOpenExternally: Boolean,
     context: Context,
     onShowMessage: (String) -> Unit
 ) {
@@ -513,15 +606,17 @@ private fun UrlReferenceRow(
         IconButton(
             onClick = {
                 copyToClipboard(context, label, url)
-                onShowMessage("Copied $label")
+                onShowMessage("Copied $label URL")
             }
         ) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy $label", modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy $label URL", modifier = Modifier.size(18.dp))
         }
-        IconButton(
-            onClick = { openExternalUrl(context, url, onShowMessage) }
-        ) {
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open $label", modifier = Modifier.size(18.dp))
+        if (canOpenExternally) {
+            IconButton(
+                onClick = { openExternalUrl(context, url, onShowMessage) }
+            ) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open $label URL", modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

@@ -30,7 +30,8 @@ data class AppSettings(
     val enterToSend: Boolean = false,
     val autoDownloadWifiDirectMedia: Boolean = true,
     val compactMessageDensity: Boolean = false,
-    val batterySaverScanning: Boolean = true
+    val batterySaverScanning: Boolean = true,
+    val githubPagesBaseUrl: String = ""
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -50,6 +51,7 @@ class UserPreferencesRepository(private val context: Context) {
         val AUTO_DOWNLOAD_WIFI_DIRECT = booleanPreferencesKey("auto_download_wifi_direct")
         val COMPACT_DENSITY = booleanPreferencesKey("compact_density")
         val BATTERY_SAVER_SCAN = booleanPreferencesKey("battery_saver_scan")
+        val GITHUB_PAGES_BASE_URL = stringPreferencesKey("github_pages_base_url")
     }
 
     val settingsFlow: Flow<AppSettings> = context.offChatDataStore.data.map { prefs ->
@@ -69,7 +71,8 @@ class UserPreferencesRepository(private val context: Context) {
             enterToSend = prefs[Keys.ENTER_TO_SEND] ?: false,
             autoDownloadWifiDirectMedia = prefs[Keys.AUTO_DOWNLOAD_WIFI_DIRECT] ?: true,
             compactMessageDensity = prefs[Keys.COMPACT_DENSITY] ?: false,
-            batterySaverScanning = prefs[Keys.BATTERY_SAVER_SCAN] ?: true
+            batterySaverScanning = prefs[Keys.BATTERY_SAVER_SCAN] ?: true,
+            githubPagesBaseUrl = prefs[Keys.GITHUB_PAGES_BASE_URL] ?: ""
         )
     }
 
@@ -127,6 +130,11 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setBatterySaverScanning(enabled: Boolean) {
         context.offChatDataStore.edit { it[Keys.BATTERY_SAVER_SCAN] = enabled }
+    }
+
+    suspend fun setGithubPagesBaseUrl(url: String) {
+        val clean = url.trim().trimEnd('/')
+        context.offChatDataStore.edit { it[Keys.GITHUB_PAGES_BASE_URL] = clean }
     }
 
     suspend fun resetAllPreferences() {

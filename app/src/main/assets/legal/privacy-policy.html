@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy – OffChat (com.morphlabsai.offchat)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #091318; color: #E4EEF2; line-height: 1.6; max-width: 820px; margin: 0 auto; padding: 24px 18px; }
+    h1, h2 { color: #26D0CE; }
+    .card { background: #102129; border: 1px solid #1E3946; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    a { color: #26D0CE; }
+    code { background: #162C36; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>OffChat Privacy Policy</h1>
+  <p><strong>App Name:</strong> OffChat – Offline Messaging<br />
+     <strong>Package Name:</strong> <code>com.morphlabsai.offchat</code><br />
+     <strong>Developer:</strong> MorphLabs AI<br />
+     <strong>Effective Date:</strong> December 4, 2026</p>
+
+  <div class="card">
+    <h2>1. Offline-First &amp; Zero-Server Architecture</h2>
+    <p>OffChat is a peer-to-peer offline messaging and voice communication application. OffChat does <strong>not</strong> operate cloud messaging servers, central user databases, or third-party analytics trackers. All messages, contacts, voice notes, attachments, call history, and cryptographic keys are stored strictly on your Android device.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. Data Stored Locally on Your Device</h2>
+    <ul>
+      <li><strong>Local Cryptographic Identity:</strong> An elliptic-curve (EC P-256) keypair and derived OffChat ID (<code>OC-XXXX-XXXX-XXXX</code>), protected by Android Keystore hardware-backed encryption.</li>
+      <li><strong>Profile Information:</strong> Your optional display name, personal status message, and profile photo URI stored in an on-device Room SQLite database.</li>
+      <li><strong>Messages &amp; Store-and-Forward Relay Cache:</strong> End-to-end encrypted (ECDH + AES-256-GCM) direct/group messages and temporary transit relay packets stored locally until delivered or expired.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>3. Device Permissions Used</h2>
+    <ul>
+      <li><strong>Bluetooth &amp; Wi-Fi Direct / Nearby Devices:</strong> Used exclusively to discover nearby OffChat peers and exchange encrypted packets or direct P2P voice streams.</li>
+      <li><strong>Camera:</strong> Used solely on-device to scan contact QR pairing codes.</li>
+      <li><strong>Microphone:</strong> Used only when you actively record a voice message or join an active direct peer-to-peer voice call.</li>
+      <li><strong>Google Play Billing:</strong> Used to verify optional <em>OffChat Plus</em> subscriptions (<code>offchat_monthly</code> and <code>offchat_yearly</code>) through Google Play Store.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>4. Data Deletion &amp; Account Deletion</h2>
+    <p>Because OffChat stores all user data locally on your device, you have full, immediate control over deleting your data or resetting your local identity at any time:</p>
+    <ul>
+      <li><a href="delete-data.html">Delete App Data Instructions &amp; Portal</a></li>
+      <li><a href="delete-account.html">Delete Account &amp; Cryptographic Identity Instructions &amp; Portal</a></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>5. Contact Us</h2>
+    <p>For privacy inquiries or support requests, contact: <a href="mailto:gadgetexplorerpro@gmail.com">gadgetexplorerpro@gmail.com</a></p>
+  </div>
+</body>
+</html>

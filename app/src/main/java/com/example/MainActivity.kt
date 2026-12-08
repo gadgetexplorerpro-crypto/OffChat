@@ -50,7 +50,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.example.connectivity.OffChatRelayService
 import com.example.domain.model.LegalDocumentType
 import com.example.ui.components.ActiveCallOverlay
 import com.example.ui.navigation.CreateGroupRoute
@@ -86,19 +85,31 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val initialLegalDoc = parseLegalDeepLink(intent?.data?.host)
         setContent {
             val vm: OffChatViewModel = viewModel()
             val settings by vm.settings.collectAsStateWithLifecycle()
 
             OffChatTheme(themeMode = settings.themeMode) {
-                OffChatRootApp(vm = vm)
+                OffChatRootApp(vm = vm, initialLegalDoc = initialLegalDoc)
             }
         }
+    }
+
+    private fun parseLegalDeepLink(host: String?): LegalDocumentType? = when (host) {
+        "privacy-policy" -> LegalDocumentType.PRIVACY_POLICY
+        "terms-of-service" -> LegalDocumentType.TERMS_OF_SERVICE
+        "delete-data" -> LegalDocumentType.DELETE_DATA
+        "delete-account" -> LegalDocumentType.DELETE_ACCOUNT
+        else -> null
     }
 }
 
 @Composable
-fun OffChatRootApp(vm: OffChatViewModel) {
+fun OffChatRootApp(
+    vm: OffChatViewModel,
+    initialLegalDoc: LegalDocumentType? = null
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -133,14 +144,6 @@ fun OffChatRootApp(vm: OffChatViewModel) {
         vm.clearSnackbar()
     }
 
-    LaunchedEffect(connectedPeers.size) {
-        if (connectedPeers.isNotEmpty()) {
-            OffChatRelayService.start(context)
-        } else {
-            OffChatRelayService.stop(context)
-        }
-    }
-
     if (!settingsLoaded) {
         Box(modifier = Modifier.fillMaxSize())
         return
@@ -148,6 +151,12 @@ fun OffChatRootApp(vm: OffChatViewModel) {
 
     val startDestination: Any = remember {
         if (settings.onboardingComplete) MainRoute else OnboardingRoute
+    }
+
+    LaunchedEffect(initialLegalDoc) {
+        if (initialLegalDoc != null) {
+            navController.navigate(LegalDocumentRoute(initialLegalDoc.name))
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -489,6 +498,7 @@ fun OffChatRootApp(vm: OffChatViewModel) {
                     onOpenLegalDoc = { docType ->
                         navController.navigate(LegalDocumentRoute(docType.name))
                     },
+                    onSaveGithubPagesBaseUrl = vm::setGithubPagesBaseUrl,
                     onDeleteAllAppData = {
                         vm.deleteAllAppDataKeepIdentity()
                     },
@@ -515,6 +525,8 @@ fun OffChatRootApp(vm: OffChatViewModel) {
                     docType = currentDocType,
                     myOffChatId = vm.myOffChatId,
                     isAuthenticated = settings.onboardingComplete,
+                    githubPagesBaseUrl = settings.githubPagesBaseUrl,
+                    onSaveGithubPagesBaseUrl = vm::setGithubPagesBaseUrl,
                     onBack = { navController.popBackStack() },
                     onSwitchDoc = { currentDocType = it },
                     onDeleteAllAppData = {

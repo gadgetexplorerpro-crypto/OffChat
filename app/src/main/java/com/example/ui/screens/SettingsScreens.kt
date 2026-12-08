@@ -255,6 +255,7 @@ fun SettingsDetailScreen(
     onUnblockContact: (String) -> Unit,
     onRotateKeys: () -> Unit,
     onOpenLegalDoc: (LegalDocumentType) -> Unit = {},
+    onSaveGithubPagesBaseUrl: (String) -> Unit = {},
     onDeleteAllAppData: () -> Unit = {},
     onDeleteAccountAndIdentity: () -> Unit = {},
     onShowMessage: (String) -> Unit = {}
@@ -262,6 +263,7 @@ fun SettingsDetailScreen(
     val context = LocalContext.current
     var showConfirmDeleteData by remember { mutableStateOf(false) }
     var showConfirmDeleteAccount by remember { mutableStateOf(false) }
+    val hasLiveGithubUrl = LegalConfig.isConfigured(settings.githubPagesBaseUrl)
 
     Scaffold(
         topBar = {
@@ -328,7 +330,7 @@ fun SettingsDetailScreen(
 
                             Text("Data & Account Deletion", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Delete Data URL: ${LegalConfig.DELETE_DATA_URL}\nDelete Account URL: ${LegalConfig.DELETE_ACCOUNT_URL}",
+                                "In-App System URIs:\n${LegalConfig.DEEP_LINK_DELETE_DATA}\n${LegalConfig.DEEP_LINK_DELETE_ACCOUNT}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -540,52 +542,50 @@ fun SettingsDetailScreen(
 
                 SettingsSection.LEGAL_PRIVACY -> {
                     item {
+                        var baseUrlInput by remember(settings.githubPagesBaseUrl) {
+                            mutableStateOf(settings.githubPagesBaseUrl)
+                        }
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("GitHub Legal & Data Safety URLs", style = MaterialTheme.typography.titleMedium)
+                            Text("Built-In Legal & Data Deletion Pages", style = MaterialTheme.typography.titleMedium)
 
-                            LegalLinkCard(
-                                title = "Privacy Policy (GitHub URL)",
-                                url = LegalConfig.PRIVACY_POLICY_URL,
-                                onOpenInApp = { onOpenLegalDoc(LegalDocumentType.PRIVACY_POLICY) },
-                                onOpenBrowser = { openExternalUrl(context, LegalConfig.PRIVACY_POLICY_URL, onShowMessage) },
-                                onCopyUrl = {
-                                    copyToClipboard(context, "Privacy Policy URL", LegalConfig.PRIVACY_POLICY_URL)
-                                    onShowMessage("Copied Privacy Policy URL")
-                                }
-                            )
+                            LegalDocumentType.entries.forEach { docType ->
+                                val resolvedUrl = docType.resolveGithubUrl(settings.githubPagesBaseUrl)
+                                LegalLinkCard(
+                                    title = docType.title,
+                                    systemUri = docType.deepLinkUri,
+                                    githubUrl = resolvedUrl,
+                                    canOpenGithubUrl = hasLiveGithubUrl,
+                                    onOpenInApp = { onOpenLegalDoc(docType) },
+                                    onOpenBrowser = { openExternalUrl(context, resolvedUrl, onShowMessage) },
+                                    onCopyUrl = {
+                                        copyToClipboard(context, "${docType.title} URL", resolvedUrl)
+                                        onShowMessage("Copied ${docType.title} URL")
+                                    }
+                                )
+                            }
 
-                            LegalLinkCard(
-                                title = "Terms of Service (GitHub URL)",
-                                url = LegalConfig.TERMS_OF_SERVICE_URL,
-                                onOpenInApp = { onOpenLegalDoc(LegalDocumentType.TERMS_OF_SERVICE) },
-                                onOpenBrowser = { openExternalUrl(context, LegalConfig.TERMS_OF_SERVICE_URL, onShowMessage) },
-                                onCopyUrl = {
-                                    copyToClipboard(context, "Terms of Service URL", LegalConfig.TERMS_OF_SERVICE_URL)
-                                    onShowMessage("Copied Terms of Service URL")
-                                }
-                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                            LegalLinkCard(
-                                title = "Delete Data URL (GitHub & System)",
-                                url = LegalConfig.DELETE_DATA_URL,
-                                onOpenInApp = { onOpenLegalDoc(LegalDocumentType.DELETE_DATA) },
-                                onOpenBrowser = { openExternalUrl(context, LegalConfig.DELETE_DATA_URL, onShowMessage) },
-                                onCopyUrl = {
-                                    copyToClipboard(context, "Delete Data URL", LegalConfig.DELETE_DATA_URL)
-                                    onShowMessage("Copied Delete Data URL")
-                                }
+                            Text("Configure GitHub Repository or Pages URL", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Paste either your GitHub repository URL (https://github.com/username/repo) or your GitHub Pages URL (https://username.github.io/repo) after pushing this project to GitHub. GitHub Actions (.github/workflows/pages.yml) is included to deploy Pages automatically.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-
-                            LegalLinkCard(
-                                title = "Delete Account URL (GitHub & System)",
-                                url = LegalConfig.DELETE_ACCOUNT_URL,
-                                onOpenInApp = { onOpenLegalDoc(LegalDocumentType.DELETE_ACCOUNT) },
-                                onOpenBrowser = { openExternalUrl(context, LegalConfig.DELETE_ACCOUNT_URL, onShowMessage) },
-                                onCopyUrl = {
-                                    copyToClipboard(context, "Delete Account URL", LegalConfig.DELETE_ACCOUNT_URL)
-                                    onShowMessage("Copied Delete Account URL")
-                                }
+                            OutlinedTextField(
+                                value = baseUrlInput,
+                                onValueChange = { baseUrlInput = it },
+                                label = { Text("GitHub Repo or Pages URL") },
+                                placeholder = { Text("https://github.com/username/offchat") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
                             )
+                            Button(
+                                onClick = { onSaveGithubPagesBaseUrl(baseUrlInput) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Save GitHub URL")
+                            }
 
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
@@ -641,10 +641,10 @@ fun SettingsDetailScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             HorizontalDivider()
-                            Text("Privacy Policy URL: ${LegalConfig.PRIVACY_POLICY_URL}", style = MaterialTheme.typography.labelSmall)
-                            Text("Terms of Service URL: ${LegalConfig.TERMS_OF_SERVICE_URL}", style = MaterialTheme.typography.labelSmall)
-                            Text("Delete Data URL: ${LegalConfig.DELETE_DATA_URL}", style = MaterialTheme.typography.labelSmall)
-                            Text("Delete Account URL: ${LegalConfig.DELETE_ACCOUNT_URL}", style = MaterialTheme.typography.labelSmall)
+                            Text("Privacy Policy URI: ${LegalConfig.DEEP_LINK_PRIVACY}", style = MaterialTheme.typography.labelSmall)
+                            Text("Terms of Service URI: ${LegalConfig.DEEP_LINK_TERMS}", style = MaterialTheme.typography.labelSmall)
+                            Text("Delete Data URI: ${LegalConfig.DEEP_LINK_DELETE_DATA}", style = MaterialTheme.typography.labelSmall)
+                            Text("Delete Account URI: ${LegalConfig.DEEP_LINK_DELETE_ACCOUNT}", style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { onOpenLegalDoc(LegalDocumentType.PRIVACY_POLICY) }) {
                                     Icon(Icons.Filled.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -720,7 +720,9 @@ fun SettingsDetailScreen(
 @Composable
 private fun LegalLinkCard(
     title: String,
-    url: String,
+    systemUri: String,
+    githubUrl: String,
+    canOpenGithubUrl: Boolean,
     onOpenInApp: () -> Unit,
     onOpenBrowser: () -> Unit,
     onCopyUrl: () -> Unit
@@ -732,16 +734,19 @@ private fun LegalLinkCard(
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text("In-App URI: $systemUri", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text("GitHub URL: $githubUrl", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onOpenInApp, modifier = Modifier.weight(1f)) {
-                    Text("View Page")
+                    Text("Open Page")
                 }
-                OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.weight(1f)) {
-                    Text("GitHub URL")
+                if (canOpenGithubUrl) {
+                    OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.weight(1f)) {
+                        Text("Live URL")
+                    }
                 }
                 TextButton(onClick = onCopyUrl) {
                     Text("Copy")
