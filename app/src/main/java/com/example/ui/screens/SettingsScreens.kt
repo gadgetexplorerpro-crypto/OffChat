@@ -20,10 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Devices
@@ -70,11 +70,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.local.AppSettings
 import com.example.data.local.ContactEntity
 import com.example.data.local.RelayPacketEntity
 import com.example.data.local.UserProfileEntity
-import com.example.domain.model.LegalConfig
 import com.example.domain.model.LegalDocumentType
 import com.example.domain.model.NearbyPeer
 import com.example.domain.model.SubscriptionStatusState
@@ -100,7 +100,7 @@ fun SettingsScreen(
         Triple(SettingsSection.PRIVACY, Icons.Filled.Lock, "Read receipts & online presence"),
         Triple(SettingsSection.SECURITY, Icons.Filled.Security, "Keystore protection & fingerprints"),
         Triple(SettingsSection.NOTIFICATIONS, Icons.Filled.Notifications, "Offline message alerts"),
-        Triple(SettingsSection.CHAT_SETTINGS, Icons.Filled.Chat, "Enter to send, density & Wi-Fi Direct media"),
+        Triple(SettingsSection.CHAT_SETTINGS, Icons.AutoMirrored.Filled.Chat, "Enter to send, density & Wi-Fi Direct media"),
         Triple(SettingsSection.DATA_STORAGE, Icons.Filled.Storage, "Relay cache limits, TTL & hop count"),
         Triple(SettingsSection.THEME, Icons.Filled.DarkMode, "Light, dark or system theme"),
         Triple(SettingsSection.LANGUAGE, Icons.Filled.Language, "App language preferences"),
@@ -108,7 +108,7 @@ fun SettingsScreen(
         Triple(SettingsSection.BLOCKED_CONTACTS, Icons.Filled.Block, "$blockedCount blocked user(s)"),
         Triple(SettingsSection.LEGAL_PRIVACY, Icons.Filled.Gavel, "GitHub Privacy, Terms, Delete Data & Account URLs"),
         Triple(SettingsSection.HELP_SUPPORT, Icons.AutoMirrored.Filled.Help, "How Bluetooth & relay mesh works"),
-        Triple(SettingsSection.ABOUT, Icons.Filled.Info, "OffChat v1.0 • Architecture & Privacy")
+        Triple(SettingsSection.ABOUT, Icons.Filled.Info, "OffChat v${BuildConfig.VERSION_NAME} • Architecture & Privacy")
     )
 
     Scaffold(
@@ -263,7 +263,6 @@ fun SettingsDetailScreen(
     val context = LocalContext.current
     var showConfirmDeleteData by remember { mutableStateOf(false) }
     var showConfirmDeleteAccount by remember { mutableStateOf(false) }
-    val hasLiveGithubUrl = LegalConfig.isConfigured(settings.githubPagesBaseUrl)
 
     Scaffold(
         topBar = {
@@ -329,11 +328,6 @@ fun SettingsDetailScreen(
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                             Text("Data & Account Deletion", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "In-App System URIs:\n${LegalConfig.DEEP_LINK_DELETE_DATA}\n${LegalConfig.DEEP_LINK_DELETE_ACCOUNT}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
 
                             OutlinedButton(
                                 onClick = { showConfirmDeleteData = true },
@@ -546,45 +540,56 @@ fun SettingsDetailScreen(
                             mutableStateOf(settings.githubPagesBaseUrl)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Built-In Legal & Data Deletion Pages", style = MaterialTheme.typography.titleMedium)
-
-                            LegalDocumentType.entries.forEach { docType ->
-                                val resolvedUrl = docType.resolveGithubUrl(settings.githubPagesBaseUrl)
-                                LegalLinkCard(
-                                    title = docType.title,
-                                    systemUri = docType.deepLinkUri,
-                                    githubUrl = resolvedUrl,
-                                    canOpenGithubUrl = hasLiveGithubUrl,
-                                    onOpenInApp = { onOpenLegalDoc(docType) },
-                                    onOpenBrowser = { openExternalUrl(context, resolvedUrl, onShowMessage) },
-                                    onCopyUrl = {
-                                        copyToClipboard(context, "${docType.title} URL", resolvedUrl)
-                                        onShowMessage("Copied ${docType.title} URL")
-                                    }
-                                )
-                            }
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                            Text("Configure GitHub Repository or Pages URL", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Paste either your GitHub repository URL (https://github.com/username/repo) or your GitHub Pages URL (https://username.github.io/repo) after pushing this project to GitHub. GitHub Actions (.github/workflows/pages.yml) is included to deploy Pages automatically.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedTextField(
-                                value = baseUrlInput,
-                                onValueChange = { baseUrlInput = it },
-                                label = { Text("GitHub Repo or Pages URL") },
-                                placeholder = { Text("https://github.com/username/offchat") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                onClick = { onSaveGithubPagesBaseUrl(baseUrlInput) },
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Save GitHub URL")
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("GitHub Pages Website URL", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "Push this project to a Public GitHub repo, enable GitHub Pages from /docs (or GitHub Actions), then enter your repo URL below to get 1 clean URL for each page.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedTextField(
+                                        value = baseUrlInput,
+                                        onValueChange = { baseUrlInput = it },
+                                        label = { Text("GitHub Repo or Pages URL") },
+                                        placeholder = { Text("https://github.com/your-username/offchat") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Button(
+                                        onClick = { onSaveGithubPagesBaseUrl(baseUrlInput) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Save GitHub URL")
+                                    }
+                                }
+                            }
+
+                            Text("Legal & Deletion Pages (1 URL Each)", style = MaterialTheme.typography.titleMedium)
+
+                            LegalDocumentType.entries.forEach { docType ->
+                                val liveUrl = docType.resolveGithubUrl(settings.githubPagesBaseUrl)
+                                LegalLinkCard(
+                                    title = docType.title,
+                                    githubUrl = liveUrl,
+                                    onOpenInApp = { onOpenLegalDoc(docType) },
+                                    onOpenBrowser = {
+                                        if (liveUrl != null) openExternalUrl(context, liveUrl, onShowMessage)
+                                    },
+                                    onCopyUrl = {
+                                        if (liveUrl != null) {
+                                            copyToClipboard(context, "${docType.title} URL", liveUrl)
+                                            onShowMessage("Copied ${docType.title} URL")
+                                        }
+                                    }
+                                )
                             }
 
                             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -634,17 +639,13 @@ fun SettingsDetailScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("OffChat – Offline Messaging", style = MaterialTheme.typography.titleLarge)
                             Text("Tagline: No Internet. Just Connect.", color = MaterialTheme.colorScheme.primary)
-                            Text("Package: com.morphlabsai.offchat • Version: 1.0")
+                            Text("Package: ${BuildConfig.APPLICATION_ID} • Version: ${BuildConfig.VERSION_NAME}")
                             Text(
                                 "Zero cloud dependencies, zero Firebase, zero tracking servers. All conversations, keys, and relay packets stay on-device.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             HorizontalDivider()
-                            Text("Privacy Policy URI: ${LegalConfig.DEEP_LINK_PRIVACY}", style = MaterialTheme.typography.labelSmall)
-                            Text("Terms of Service URI: ${LegalConfig.DEEP_LINK_TERMS}", style = MaterialTheme.typography.labelSmall)
-                            Text("Delete Data URI: ${LegalConfig.DEEP_LINK_DELETE_DATA}", style = MaterialTheme.typography.labelSmall)
-                            Text("Delete Account URI: ${LegalConfig.DEEP_LINK_DELETE_ACCOUNT}", style = MaterialTheme.typography.labelSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { onOpenLegalDoc(LegalDocumentType.PRIVACY_POLICY) }) {
                                     Icon(Icons.Filled.PrivacyTip, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -720,9 +721,7 @@ fun SettingsDetailScreen(
 @Composable
 private fun LegalLinkCard(
     title: String,
-    systemUri: String,
-    githubUrl: String,
-    canOpenGithubUrl: Boolean,
+    githubUrl: String?,
     onOpenInApp: () -> Unit,
     onOpenBrowser: () -> Unit,
     onCopyUrl: () -> Unit
@@ -737,19 +736,22 @@ private fun LegalLinkCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text("In-App URI: $systemUri", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            Text("GitHub URL: $githubUrl", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = githubUrl ?: "Built-in offline page ready • Save your GitHub URL above for live link",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (githubUrl != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onOpenInApp, modifier = Modifier.weight(1f)) {
-                    Text("Open Page")
+                    Text("View Page")
                 }
-                if (canOpenGithubUrl) {
+                if (githubUrl != null) {
                     OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.weight(1f)) {
-                        Text("Live URL")
+                        Text("Open URL")
                     }
-                }
-                TextButton(onClick = onCopyUrl) {
-                    Text("Copy")
+                    TextButton(onClick = onCopyUrl) {
+                        Text("Copy")
+                    }
                 }
             }
         }

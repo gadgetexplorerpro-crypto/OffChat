@@ -1,5 +1,7 @@
 package com.example.domain.model
 
+import android.content.Context
+
 object LegalConfig {
     const val SUPPORT_EMAIL = "gadgetexplorerpro@gmail.com"
 
@@ -9,43 +11,71 @@ object LegalConfig {
     const val DEEP_LINK_DELETE_ACCOUNT = "offchat://delete-account"
 
     /**
-     * Normalizes a GitHub repository URL (`https://github.com/<owner>/<repo>`) or a
-     * GitHub Pages base URL (`https://<owner>.github.io/<repo>`) entered by the user.
+     * Converts any valid GitHub repository URL (`https://github.com/<owner>/<repo>`) or
+     * GitHub Pages URL (`https://<owner>.github.io/<repo>`) into ONE canonical GitHub Pages
+     * base URL (`https://<owner>.github.io/<repo>`).
+     *
+     * Returns an empty string if the input is blank, contains placeholders, or uses a non-HTTPS scheme.
      */
-    fun normalizeBaseUrl(raw: String): String {
+    fun normalizeToGithubPagesBaseUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isBlank()) return ""
-        return if (trimmed.startsWith("https://")) trimmed else ""
+        if (trimmed.contains("<") || trimmed.contains(">") || trimmed.contains(" ")) return ""
+
+        val withScheme = when {
+            trimmed.startsWith("https://", ignoreCase = true) -> "https://" + trimmed.substring(8)
+            trimmed.contains("://") -> return "" // Reject http://, javascript:, file://, etc.
+            trimmed.startsWith("github.com/", ignoreCase = true) ||
+                trimmed.contains(".github.io", ignoreCase = true) -> "https://$trimmed"
+            else -> return ""
+        }
+
+        val cleaned = withScheme
+            .substringBefore("?")
+            .substringBefore("#")
+            .removeSuffix("/index.html")
+            .removeSuffix("/privacy-policy.html")
+            .removeSuffix("/terms-of-service.html")
+            .removeSuffix("/delete-data.html")
+            .removeSuffix("/delete-account.html")
+            .trimEnd('/')
+
+        val withoutScheme = cleaned.removePrefix("https://")
+        if (withoutScheme.startsWith("github.com/", ignoreCase = true)) {
+            val parts = withoutScheme
+                .substringAfter("github.com/")
+                .substringBefore("/blob/")
+                .substringBefore("/tree/")
+                .split("/")
+                .filter { it.isNotBlank() }
+            if (parts.size < 2) return ""
+            val owner = parts[0].lowercase()
+            val repo = parts[1].removeSuffix(".git")
+            return if (repo.equals("$owner.github.io", ignoreCase = true)) {
+                "https://$owner.github.io"
+            } else {
+                "https://$owner.github.io/$repo"
+            }
+        }
+
+        return if (cleaned.length > "https://a.b".length && withoutScheme.contains(".")) {
+            cleaned
+        } else {
+            ""
+        }
     }
 
     fun isConfigured(baseUrl: String): Boolean {
-        val normalized = normalizeBaseUrl(baseUrl)
-        return normalized.startsWith("https://") &&
-            !normalized.contains("<") &&
-            !normalized.contains(">") &&
-            normalized.length > "https://a.b".length
+        return normalizeToGithubPagesBaseUrl(baseUrl).isNotEmpty()
     }
 
     /**
-     * Resolves a document URL for both:
-     * 1. A standard GitHub repository URL (`https://github.com/owner/repo`) -> `https://github.com/owner/repo/blob/main/docs/<fileName>`
-     * 2. A GitHub Pages URL (`https://owner.github.io/repo`) -> `https://owner.github.io/repo/<fileName>`
-     * 3. Fallback when unconfigured -> bundled local HTML asset (`file:///android_asset/legal/<fileName>`)
+     * Returns the single canonical GitHub Pages URL for [fileName], or null when not yet configured.
      */
-    fun resolveUrl(baseUrl: String, fileName: String): String {
-        val normalized = normalizeBaseUrl(baseUrl)
-        if (!isConfigured(normalized)) {
-            return "file:///android_asset/legal/$fileName"
-        }
-        return if (normalized.contains("github.com/")) {
-            val cleanRepo = normalized
-                .substringBefore("/blob/")
-                .substringBefore("/tree/")
-                .removeSuffix(".git")
-            "$cleanRepo/blob/main/docs/$fileName"
-        } else {
-            "$normalized/$fileName"
-        }
+    fun resolveGithubUrl(baseUrl: String, fileName: String): String? {
+        val normalized = normalizeToGithubPagesBaseUrl(baseUrl)
+        if (normalized.isEmpty()) return null
+        return "$normalized/$fileName"
     }
 }
 
@@ -62,5 +92,11 @@ enum class LegalDocumentType(
     val bundledAssetUrl: String
         get() = "file:///android_asset/legal/$fileName"
 
-    fun resolveGithubUrl(baseUrl: String): String = LegalConfig.resolveUrl(baseUrl, fileName)
+    fun resolveGithubUrl(baseUrl: String): String? = LegalConfig.resolveGithubUrl(baseUrl, fileName)
+
+    fun readBundledHtml(context: Context): String {
+        return runCatching {
+            context.assets.open("legal/$fileName").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrDefault("<html><body><h1>$title</h1></body></html>")
+    }
 }

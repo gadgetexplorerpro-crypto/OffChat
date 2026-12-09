@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -263,7 +263,7 @@ fun ContactsScreen(
                         },
                         trailingContent = {
                             IconButton(onClick = { onOpenChat(contact.offChatId) }) {
-                                Icon(Icons.Filled.Chat, contentDescription = "Open chat")
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Open chat")
                             }
                         },
                         modifier = Modifier.clickable { onOpenChat(contact.offChatId) }
@@ -345,7 +345,7 @@ fun ContactsScreen(
                                 )
                             }
                             IconButton(onClick = { onOpenChat(contact.offChatId) }) {
-                                Icon(Icons.Filled.Chat, contentDescription = "Message ${contact.effectiveName}")
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "Message ${contact.effectiveName}")
                             }
                             IconButton(onClick = { onStartCall(contact.offChatId, contact.effectiveName) }) {
                                 Icon(Icons.Filled.Call, contentDescription = "Call ${contact.effectiveName}")
@@ -426,7 +426,7 @@ fun ContactsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 ListItem(
                     headlineContent = { Text("Send Encrypted Message") },
-                    leadingContent = { Icon(Icons.Filled.Chat, contentDescription = null) },
+                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
                     modifier = Modifier.clickable {
                         selectedContact = null
                         onOpenChat(contact.offChatId)

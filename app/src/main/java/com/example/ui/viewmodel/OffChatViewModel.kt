@@ -382,13 +382,19 @@ class OffChatViewModel(application: Application) : AndroidViewModel(application)
     fun setCompactDensity(enabled: Boolean) = viewModelScope.launch { repo.preferencesRepository.setCompactDensity(enabled) }
     fun setBatterySaverScanning(enabled: Boolean) = viewModelScope.launch { repo.preferencesRepository.setBatterySaverScanning(enabled) }
     fun setGithubPagesBaseUrl(url: String) = viewModelScope.launch {
-        val trimmed = url.trim().trimEnd('/')
-        if (trimmed.isNotEmpty() && !trimmed.startsWith("https://")) {
-            _snackbarMessage.value = "GitHub Pages URL must start with https://"
+        val raw = url.trim()
+        if (raw.isEmpty()) {
+            repo.preferencesRepository.setGithubPagesBaseUrl("")
+            _snackbarMessage.value = "GitHub URL cleared"
             return@launch
         }
-        repo.preferencesRepository.setGithubPagesBaseUrl(trimmed)
-        _snackbarMessage.value = if (trimmed.isEmpty()) "GitHub Pages URL cleared" else "GitHub Pages URL saved"
+        val normalized = com.example.domain.model.LegalConfig.normalizeToGithubPagesBaseUrl(raw)
+        if (normalized.isEmpty()) {
+            _snackbarMessage.value = "Enter a valid GitHub repo or Pages URL (e.g. https://github.com/username/offchat)"
+            return@launch
+        }
+        repo.preferencesRepository.setGithubPagesBaseUrl(normalized)
+        _snackbarMessage.value = "Saved GitHub Pages URL: $normalized"
     }
 
     fun clearTransitRelayCache() = viewModelScope.launch {
